@@ -4,12 +4,12 @@ import clsx from 'clsx';
 
 export default function Layout() {
   return (
-    <div className="min-h-screen flex flex-col bg-zinc-950">
+    <div className="min-h-screen flex flex-col bg-surface-50">
       <main className="flex-1 overflow-auto pb-20">
         <Outlet />
       </main>
       
-      <nav className="fixed bottom-0 left-0 right-0 glass border-t border-zinc-800">
+      <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-surface-200 shadow-lg">
         <div className="flex justify-around items-center h-16 max-w-lg mx-auto px-4">
           <NavItem to="/" icon={Home} label="Home" />
           <NavItem to="/scan" icon={Camera} label="Scan" />
@@ -28,7 +28,9 @@ function NavItem({ to, icon: Icon, label }: { to: string; icon: typeof Home; lab
       className={({ isActive }) =>
         clsx(
           'flex flex-col items-center gap-1 px-4 py-2 rounded-xl transition-colors',
-          isActive ? 'text-emerald-400' : 'text-zinc-500 hover:text-zinc-300'
+          isActive 
+            ? 'text-primary-600 bg-primary-50' 
+            : 'text-surface-500 hover:text-surface-700 hover:bg-surface-100'
         )
       }
     >
