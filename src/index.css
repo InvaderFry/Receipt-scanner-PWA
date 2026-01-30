@@ -1,0 +1,71 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-paper: #fefdf8;
+  --color-ink: #1a1a1a;
+  --color-highlight: #10b981;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  @apply bg-zinc-950 text-zinc-100 antialiased;
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+}
+
+.receipt-paper {
+  background-color: var(--color-paper);
+  background-image: linear-gradient(#e6e2d3 1px, transparent 1px);
+  background-size: 100% 24px;
+}
+
+.scan-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #10b981, transparent);
+  box-shadow: 0 0 20px rgba(16, 185, 129, 0.8);
+  animation: scanLine 2s ease-in-out infinite;
+}
+
+@keyframes scanLine {
+  0%, 100% { top: 10%; }
+  50% { top: 90%; }
+}
+
+.glass {
+  @apply bg-zinc-900/80 backdrop-blur-xl border border-zinc-800/50;
+}
+
+.btn {
+  @apply inline-flex items-center justify-center gap-2 font-medium rounded-xl;
+  @apply transition-all duration-200 active:scale-95;
+  @apply disabled:opacity-50 disabled:cursor-not-allowed;
+}
+
+.btn-primary {
+  @apply btn bg-emerald-500 text-zinc-950 hover:bg-emerald-400;
+}
+
+.btn-secondary {
+  @apply btn bg-zinc-800 text-zinc-100 hover:bg-zinc-700 border border-zinc-700;
+}
+
+.btn-ghost {
+  @apply btn text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/50;
+}
+
+input[type="text"],
+input[type="number"] {
+  @apply bg-zinc-800/50 border border-zinc-700 rounded-lg px-3 py-2 text-zinc-100;
+  @apply focus:outline-none focus:ring-2 focus:ring-emerald-500/50;
+}
+
+input[type="number"] {
+  font-family: 'JetBrains Mono', monospace;
+}
