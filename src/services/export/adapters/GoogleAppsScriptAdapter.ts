@@ -1,4 +1,5 @@
 import { format } from 'date-fns';
+import { useSettingsStore } from '@/stores';
 import type { ExportAdapter, ExportResult, ExportDestination, ReceiptData } from '@/types';
 
 const SCRIPT_URL_KEY = 'google-apps-script-url';
@@ -74,6 +75,12 @@ export class GoogleAppsScriptAdapter implements ExportAdapter {
     }
 
     try {
+      const subtotal = data.subtotal ?? data.items.reduce((sum, item) => sum + item.totalPrice, 0);
+      const tax = data.tax ?? 0;
+      const total = data.total ?? subtotal + tax;
+      const discounts = Math.max(0, subtotal + tax - total);
+      const uploadMode = useSettingsStore.getState().settings.googleSheetsUploadMode || 'append-sheet';
+
       // Prepare the payload with secret key
       const payload = {
         secretKey: secretKey,
@@ -86,7 +93,11 @@ export class GoogleAppsScriptAdapter implements ExportAdapter {
           unitPrice: item.unitPrice,
           totalPrice: item.totalPrice,
         })),
-        total: data.total,
+        spreadsheetMode: uploadMode,
+        subtotal,
+        tax,
+        discounts,
+        total,
       };
 
       await fetch(scriptUrl, {

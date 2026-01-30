@@ -83,6 +83,7 @@ class ReceiptDatabase extends Dexie {
       autoExport: false,
       darkMode: true,
       hapticFeedback: true,
+      googleSheetsUploadMode: 'append-sheet',
     };
   }
 

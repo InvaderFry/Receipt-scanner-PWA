@@ -65,27 +65,53 @@ function doGet(e) {
 
 // Main function to process incoming receipt data
 function processReceipt(data) {
+  const mode = data.spreadsheetMode || 'append-sheet';
+
+  if (mode === 'new-spreadsheet') {
+    const spreadsheetName = generateSpreadsheetName(data.storeName, data.receiptDate);
+    const newSpreadsheet = SpreadsheetApp.create(spreadsheetName);
+
+    const receiptSheet = newSpreadsheet.getSheets()[0];
+    receiptSheet.setName('Receipt');
+
+    let summarySheet = newSpreadsheet.getSheetByName('Summary');
+    if (!summarySheet) {
+      summarySheet = newSpreadsheet.insertSheet('Summary', 0);
+      initializeSummarySheet(summarySheet);
+    }
+
+    populateReceiptSheet(receiptSheet, data);
+    updateSummary(newSpreadsheet, summarySheet);
+
+    return {
+      success: true,
+      message: `Receipt added to new spreadsheet "${spreadsheetName}"`,
+      sheetName: receiptSheet.getName(),
+      spreadsheetUrl: newSpreadsheet.getUrl()
+    };
+  }
+
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  
+
   // Create or get Summary sheet
   let summarySheet = ss.getSheetByName('Summary');
   if (!summarySheet) {
     summarySheet = ss.insertSheet('Summary', 0);
     initializeSummarySheet(summarySheet);
   }
-  
+
   // Generate sheet name: "StoreName-YYYY-MM-DD"
   const sheetName = generateSheetName(ss, data.storeName, data.receiptDate);
-  
+
   // Create new sheet for this receipt
   const receiptSheet = ss.insertSheet(sheetName);
-  
+
   // Populate the receipt sheet
   populateReceiptSheet(receiptSheet, data);
-  
+
   // Update the summary
   updateSummary(ss, summarySheet);
-  
+
   return {
     success: true,
     message: `Receipt added to sheet "${sheetName}"`,
@@ -96,14 +122,10 @@ function processReceipt(data) {
 
 // Generate unique sheet name
 function generateSheetName(ss, storeName, receiptDate) {
-  // Clean store name
-  const cleanStore = storeName
-    .replace(/[^\w\s-]/g, '')
-    .replace(/\s+/g, '-')
-    .substring(0, 20);
-  
+  const cleanStore = cleanStoreName(storeName);
+
   // Format date
-  const date = new Date(receiptDate);
+  const date = safeDate(receiptDate);
   const dateStr = Utilities.formatDate(date, ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd');
   
   let baseName = `${cleanStore}-${dateStr}`;
@@ -119,9 +141,34 @@ function generateSheetName(ss, storeName, receiptDate) {
   return sheetName;
 }
 
+// Generate a spreadsheet name for new spreadsheet mode
+function generateSpreadsheetName(storeName, receiptDate) {
+  const cleanStore = cleanStoreName(storeName);
+  const date = safeDate(receiptDate);
+  const dateStr = Utilities.formatDate(date, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  return `${cleanStore}-${dateStr}`;
+}
+
+function cleanStoreName(storeName) {
+  const base = storeName || 'Receipt';
+  return base
+    .toString()
+    .replace(/[^\w\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .substring(0, 20);
+}
+
+function safeDate(value) {
+  const date = new Date(value);
+  if (isNaN(date.getTime())) return new Date();
+  return date;
+}
+
 // Set up the receipt sheet with metadata and items
 function populateReceiptSheet(sheet, data) {
   const rows = [];
+  const items = Array.isArray(data.items) ? data.items : [];
+  const totals = computeTotals(data, items);
   
   // Metadata at top
   rows.push(['Store Name:', data.storeName]);
@@ -130,55 +177,88 @@ function populateReceiptSheet(sheet, data) {
   rows.push(['']); // Blank row
   
   // Table header
-  rows.push(['Item', 'Quantity', 'Unit Price', 'Total Price']);
+  rows.push(['Item', 'Cost']);
   
   // Items
-  for (const item of data.items) {
-    rows.push([
-      item.name,
-      item.quantity,
-      item.unitPrice,
-      item.totalPrice
-    ]);
+  for (const item of items) {
+    rows.push([item.name, item.totalPrice]);
   }
   
-  // Blank row and total
+  // Blank row and totals
   rows.push(['']);
-  rows.push(['TOTAL', '', '', data.total]);
+  rows.push(['SUBTOTAL', totals.subtotal]);
+  rows.push(['DISCOUNTS/COUPONS', totals.discounts]);
+  rows.push(['TAX', totals.tax]);
+  rows.push(['TOTAL', totals.total]);
   
   // Write all data
-  sheet.getRange(1, 1, rows.length, 4).setValues(rows);
+  sheet.getRange(1, 1, rows.length, 2).setValues(rows);
   
   // Format the sheet
-  formatReceiptSheet(sheet, rows.length);
+  formatReceiptSheet(sheet, rows.length, items.length);
 }
 
 // Apply formatting to receipt sheet
-function formatReceiptSheet(sheet, rowCount) {
+function formatReceiptSheet(sheet, rowCount, itemCount) {
   // Bold metadata labels (A1:A3)
   sheet.getRange('A1:A3').setFontWeight('bold');
   
   // Bold and shade table header (row 5)
-  const headerRange = sheet.getRange(5, 1, 1, 4);
+  const headerRange = sheet.getRange(5, 1, 1, 2);
   headerRange.setFontWeight('bold');
   headerRange.setBackground('#e8e8e8');
   
-  // Bold and shade total row
-  const totalRange = sheet.getRange(rowCount, 1, 1, 4);
-  totalRange.setFontWeight('bold');
-  totalRange.setBackground('#d9ead3');
+  // Bold totals section and highlight final total row
+  const totalsStartRow = rowCount - 3;
+  sheet.getRange(totalsStartRow, 1, 4, 2).setFontWeight('bold');
+  sheet.getRange(rowCount, 1, 1, 2).setBackground('#d9ead3');
   
-  // Format currency columns (C and D, starting from row 6)
-  const itemCount = rowCount - 7; // Subtract metadata rows, header, blank, total
+  // Format currency column (B)
   if (itemCount > 0) {
-    sheet.getRange(6, 3, itemCount, 2).setNumberFormat('$#,##0.00');
+    sheet.getRange(6, 2, itemCount, 1).setNumberFormat('$#,##0.00');
   }
-  
-  // Format total
-  sheet.getRange(rowCount, 4).setNumberFormat('$#,##0.00');
+  sheet.getRange(totalsStartRow, 2, 4, 1).setNumberFormat('$#,##0.00');
   
   // Auto-resize columns
-  sheet.autoResizeColumns(1, 4);
+  sheet.autoResizeColumns(1, 2);
+}
+
+// Compute subtotal/discounts/tax/total with safe fallbacks
+function computeTotals(data, items) {
+  const itemsSubtotal = items.reduce((sum, item) => {
+    const value = toNumber(item && item.totalPrice);
+    return sum + (value !== null ? value : 0);
+  }, 0);
+
+  const subtotal = toNumber(data.subtotal);
+  const tax = toNumber(data.tax);
+  const total = toNumber(data.total);
+  const discounts = toNumber(data.discounts);
+
+  const resolvedSubtotal = subtotal !== null ? subtotal : itemsSubtotal;
+  const resolvedTax = tax !== null ? tax : 0;
+  const resolvedTotal = total !== null ? total : resolvedSubtotal + resolvedTax;
+
+  let resolvedDiscounts;
+  if (discounts !== null) {
+    resolvedDiscounts = discounts;
+  } else {
+    const inferred = resolvedSubtotal + resolvedTax - resolvedTotal;
+    resolvedDiscounts = inferred > 0 ? inferred : 0;
+  }
+
+  return {
+    subtotal: resolvedSubtotal,
+    discounts: resolvedDiscounts,
+    tax: resolvedTax,
+    total: resolvedTotal,
+  };
+}
+
+function toNumber(value) {
+  if (value === null || value === undefined) return null;
+  const numberValue = typeof value === 'number' ? value : parseFloat(value);
+  return isNaN(numberValue) ? null : numberValue;
 }
 
 // Initialize the summary sheet

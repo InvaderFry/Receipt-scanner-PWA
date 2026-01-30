@@ -168,6 +168,27 @@ export default function SettingsPage() {
               </button>
             </div>
           )}
+
+          {!isLoading && (
+            <div className="pt-4 border-t border-surface-200 space-y-2">
+              <label className="text-xs font-medium text-surface-500 block">Upload Mode</label>
+              <select
+                value={settings.googleSheetsUploadMode}
+                onChange={(e) => {
+                  const mode = e.target.value as 'new-spreadsheet' | 'append-sheet';
+                  setSettings({ googleSheetsUploadMode: mode });
+                  db.saveSettings({ googleSheetsUploadMode: mode });
+                }}
+                className="w-full text-sm"
+              >
+                <option value="append-sheet">Same spreadsheet, new sheet per receipt (with Summary)</option>
+                <option value="new-spreadsheet">Create a new spreadsheet per receipt</option>
+              </select>
+              <p className="text-xs text-surface-500">
+                Choose whether each upload adds a new sheet in your existing spreadsheet or creates a brand new spreadsheet.
+              </p>
+            </div>
+          )}
         </section>
 
         {/* App Settings */}

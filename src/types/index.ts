@@ -74,6 +74,7 @@ export interface AppSettings {
   autoExport: boolean;
   darkMode: boolean;
   hapticFeedback: boolean;
+  googleSheetsUploadMode: 'new-spreadsheet' | 'append-sheet';
 }
 
 export type ScanStatus = 'idle' | 'capturing' | 'processing' | 'reviewing' | 'exporting' | 'complete' | 'error';

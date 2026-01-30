@@ -117,6 +117,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     autoExport: false,
     darkMode: true,
     hapticFeedback: true,
+    googleSheetsUploadMode: 'append-sheet',
   },
   destinations: [],
   isLoading: true,
